@@ -1,0 +1,30 @@
+import json
+from playwright.sync_api import sync_playwright
+ROOT='/home/claude/clearout2'; URL='file://'+ROOT+'/dist/index.html'; MOCK=open(ROOT+'/test/mock.js').read()
+seed=[[o['path'],o['data']] for o in json.load(open('/home/claude/samples/seed_ops.json'))]
+errs=[];bad=[]
+def check(c,m): print(('PASS ' if c else 'FAIL ')+m); c or bad.append(m)
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':390,'height':844}); pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.route('**/*',lambda r:r.abort() if 'fonts.g' in r.request.url or '/_blob/' in r.request.url else r.continue_())
+    pg.add_init_script(script=f"window.__UID='u_dale';window.__SEED={json.dumps(seed)};"); pg.add_init_script(script=MOCK)
+    pg.goto(URL); pg.click('text=Find deals near me'); pg.wait_for_selector('.bc'); pg.wait_for_timeout(400)
+    hidden=lambda:pg.evaluate("document.body.classList.contains('hidebars')")
+    def to(y): pg.evaluate(f'scrollTo(0,{y})'); pg.wait_for_timeout(60)
+    for y in range(0,700,50): to(y)
+    pg.wait_for_timeout(400); check(hidden(),'bars hide on a real scroll down')
+    for y in range(700,500,-50): to(y)
+    pg.wait_for_timeout(400); check(not hidden(),'bars come back on a real scroll up')
+    for y in range(500,900,60): to(y)
+    pg.wait_for_timeout(400); h0=hidden()
+    for y in [903,898,904,899,905,900]: to(y)
+    pg.wait_for_timeout(400); check(hidden()==h0,'small jitters do not toggle the bars')
+    mx=pg.evaluate('document.documentElement.scrollHeight-innerHeight'); to(mx); pg.wait_for_timeout(400)
+    pg.evaluate('window.__flips=0;window.__f0=document.body.className')
+    for _ in range(6): to(mx-6); to(mx)
+    pg.wait_for_timeout(400); check(pg.evaluate('document.body.className===window.__f0'),'bounce at the bottom does not flicker the bars')
+    pg.evaluate('window.__m=0;new MutationObserver(m=>window.__m+=m.length).observe(document.getElementById("app"),{childList:true,subtree:true})')
+    pg.evaluate('render()'); pg.evaluate('render()'); pg.wait_for_timeout(200)
+    check(pg.evaluate('window.__m')==0,'a redraw with no changes leaves the screen untouched')
+    b.close()
+print('errors:',errs+bad)

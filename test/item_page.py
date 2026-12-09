@@ -1,0 +1,30 @@
+import json
+from playwright.sync_api import sync_playwright
+ROOT='/home/claude/clearout2'; URL='file://'+ROOT+'/dist/index.html'; MOCK=open(ROOT+'/test/mock.js').read()
+seed=[[o['path'],o['data']] for o in json.load(open('/home/claude/samples/seed_ops.json'))]
+errs=[];bad=[]
+def check(c,m): print(('PASS ' if c else 'FAIL ')+m); c or bad.append(m)
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':390,'height':844})
+    pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.route('**/*',lambda r:r.abort() if 'fonts.g' in r.request.url or '/_blob/' in r.request.url else r.continue_())
+    pg.add_init_script(script=f"window.__UID='u_dale';window.__SEED={json.dumps(seed)};"); pg.add_init_script(script=MOCK)
+    pg.goto(URL); pg.click('text=Find deals near me'); pg.wait_for_selector('.bc')
+    pg.click('.grid .bc:has-text("Cordless drill")'); pg.wait_for_selector('.facts')
+    t=pg.inner_text('#app')
+    check('about $129 new' in t and 'Save 57%' in t,'price shows what it costs new and the savings')
+    check(pg.locator('.facts dt').all_inner_texts()[:2]==['Condition','Category'] and 'Listed' in pg.locator('.facts dt').all_inner_texts(),'facts: condition, category, listed')
+    check('Area' not in pg.locator('.facts dt').all_inner_texts() and 'Next pickup' not in pg.locator('.facts dt').all_inner_texts(),'no repeated area or pickup tiles')
+    bk=pg.inner_text('[data-act=quickBook]'); check('$' not in bk,'book button does not repeat the price: '+bk)
+    check(pg.locator('.morefrom .bc.compact').count()>=1,'more from this seller')
+    check(pg.locator('.imore').count()==0,'no hidden More section')
+    check(pg.locator('.sellc').count()==1 and 'pickup spot shows after you book' in t and 'Pay cash' in t,'seller card with pickup hours, area and payment')
+    check(pg.locator('.bigitem').count()==0,'small item has no truck hint')
+    pg.click('[data-act=back]'); pg.wait_for_selector('.bc')
+    pg.click('.grid .bc:has-text("Dining table")'); pg.wait_for_selector('.facts')
+    check(pg.locator('.bigitem').count()==1,'furniture shows the truck hint')
+    pg.click('[data-act=back]'); pg.wait_for_selector('.bc')
+    pg.click('.grid .bc:has-text("Hand mixer")'); pg.wait_for_selector('.facts')
+    check(pg.locator('.bigitem').count()==0,'small appliance has no truck hint')
+    b.close()
+print('errors:',errs+bad)
