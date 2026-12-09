@@ -13,6 +13,8 @@ The Xcode project is generated from project.yml; do not commit generated user st
 
 ## Tests
 
+The iOS verification GitHub Actions workflow runs domain tests and an unsigned simulator build on macOS on pushes to the iOS branch and relevant pull requests. Physical device and visual validation remain manual.
+
 Run swift test from ios/ to check the platform-independent domain package. For an iOS simulator build run:
 ```sh
 xcodegen generate
