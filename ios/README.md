@@ -21,11 +21,11 @@ xcodebuild -project Clearout.xcodeproj -scheme Clearout -destination 'generic/pl
 
 ## Scope
 
-- Native tab navigation, explicit disconnected states, photo-library selection, bounded image downsampling, manual item editing and price estimates.
+- Native tab navigation, private draft preview grid, search, category filter, sorting, detail pages, camera capture, photo-library selection, bounded image downsampling, optional on-device Vision name suggestions, manual item editing and price estimates.
 - Local draft persistence, deletion and validation. No network calls, sign-in, publishing, reservations, or messaging.
 - Fixed catalog and pricing rules ported from src/1-core.js at 817a5ff; integer USD cents at domain boundaries. Price tier recommendation accepts competing listing count but is not automatically applied in offline drafts.
 - Local data is excluded from backup; draft storage is capped at 50 items / 1.5 MB per image. A failed read blocks writes to avoid overwriting unreadable data.
-- iOS 17 minimum, SwiftUI, Observation, PhotosUI and ImageIO; no runtime third-party SDKs. Bundle identifier is provisional. Camera capture, multi-item posting, custom categories, override prices, automatic drops, haul requests, and server authorization/moderation remain unimplemented.
+- iOS 17 minimum, SwiftUI, Observation, PhotosUI, UIKit camera capture, Vision and ImageIO; no runtime third-party SDKs. Bundle identifier is provisional. Multi-item posting, custom categories, override prices, automatic drops, haul requests, and server authorization/moderation remain unimplemented.
 
 ## Architecture decision
 
@@ -34,5 +34,5 @@ Use a native feature-based client and a separate testable Swift domain package. 
 ## Verification checklist
 
 - Run Swift domain tests and simulator build.
-- Check iPhone/iPad layout, Dynamic Type, VoiceOver, dark mode, photo picker cancellation, invalid price and storage failures, save/edit/delete across relaunch.
+- Check iPhone/iPad layout, Dynamic Type, VoiceOver, dark mode, photo picker/camera cancellation, camera permission denial, wrong/absent recognition suggestions, search/filter/sort, invalid price and storage failures, save/edit/delete across relaunch.
 - Real-device signing and TestFlight are separate release gates.
