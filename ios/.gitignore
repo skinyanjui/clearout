@@ -1,0 +1,6 @@
+Clearout.xcodeproj/
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
