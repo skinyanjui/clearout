@@ -59,6 +59,7 @@ struct DraftEditor: View {
             }
             Section("Item") {
                 TextField("Item name", text: $draft.name)
+                    .accessibilityIdentifier("draft.name")
                 if let suggestedName {
                     Button("Use suggested name: " + suggestedName) {
                         draft.name = suggestedName
@@ -76,6 +77,7 @@ struct DraftEditor: View {
                 Toggle("Premium brand", isOn: $draft.premium)
                 TextField("Original retail price (USD)", text: $retailText)
                     .keyboardType(.decimalPad)
+                    .accessibilityIdentifier("draft.retail")
                 if !retailText.isEmpty && Pricing.parseRetail(retailText) == nil {
                     Text("Enter a positive price with no more than two decimal places.")
                         .font(.footnote).foregroundStyle(.red)
@@ -95,6 +97,7 @@ struct DraftEditor: View {
                     catch { saveError = error.localizedDescription }
                 }
                 .disabled(!candidate.isValid || photoLoading || cameraChecking || store.loadError != nil)
+                .accessibilityIdentifier("draft.save")
                 if let saveError { Text(saveError).foregroundStyle(.red) }
             } footer: {
                 Text("This draft is private and is not a live listing.")

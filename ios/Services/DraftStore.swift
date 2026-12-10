@@ -8,13 +8,22 @@ final class DraftStore {
     private(set) var drafts: [ListingDraft] = []
     private(set) var loadError: String?
     private let fileManager = FileManager.default
+    private let storageDirectory: URL?
 
-    init() { reload() }
+    init(storageDirectory: URL? = nil) {
+        self.storageDirectory = storageDirectory
+        reload()
+    }
 
     private func fileURL() throws -> URL {
-        let base = try fileManager.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                       appropriateFor: nil, create: true)
-        let directory = base.appendingPathComponent("Clearout", isDirectory: true)
+        let directory: URL
+        if let storageDirectory {
+            directory = storageDirectory
+        } else {
+            let base = try fileManager.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                           appropriateFor: nil, create: true)
+            directory = base.appendingPathComponent("Clearout", isDirectory: true)
+        }
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         // Drafts are device-local; do not implicitly include photos in cloud backup.
         var local = directory

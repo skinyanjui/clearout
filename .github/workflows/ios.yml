@@ -14,12 +14,18 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/SourcePackages
+            ios/DerivedData/SourcePackages
+          key: ios-spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ios/project.yml') }}
       - name: Show toolchain
         run: |
           xcodebuild -version
@@ -30,8 +36,8 @@ jobs:
         run: brew install xcodegen
       - name: Build, boot and capture iPhone simulator
         run: bash scripts/simulator-screenshot.sh
-      - name: Upload simulator screenshot
-        if: success()
+      - name: Upload simulator evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: clearout-iphone-screenshot

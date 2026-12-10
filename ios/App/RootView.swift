@@ -1,29 +1,22 @@
 import SwiftUI
 
 struct RootView: View {
+    @Environment(MarketplaceStore.self) private var marketplace
+
     var body: some View {
         TabView {
-            NavigationStack { BrowseView() }
+            NavigationStack { MarketplaceView() }
                 .tabItem { Label("Browse", systemImage: "magnifyingglass") }
             NavigationStack { SellView() }
                 .tabItem { Label("Sell", systemImage: "camera") }
-            NavigationStack { UnavailableFeature(title: "Pickups", icon: "calendar", message: "Pickup booking will be available when the marketplace is connected.") }
+            NavigationStack { PickupsView() }
                 .tabItem { Label("Pickups", systemImage: "calendar") }
-            NavigationStack { UnavailableFeature(title: "Inbox", icon: "message", message: "Messaging is not connected yet.") }
+            NavigationStack { InboxView() }
                 .tabItem { Label("Inbox", systemImage: "message") }
             NavigationStack { ProfileView() }
                 .tabItem { Label("You", systemImage: "person.crop.circle") }
         }
-    }
-}
-
-struct UnavailableFeature: View {
-    let title: String
-    let icon: String
-    let message: String
-    var body: some View {
-        ContentUnavailableView(title, systemImage: icon, description: Text(message))
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+        .id(marketplace.userID ?? "signed-out")
+        .task(id: marketplace.userID) { await marketplace.refresh() }
     }
 }

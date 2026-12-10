@@ -19,11 +19,11 @@ enum PhotoPreparation {
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: 1200
               ] as CFDictionary) else { throw Failure.invalid }
-        let result = NSMutableData()
+        guard let result = CFDataCreateMutable(nil, 0) else { throw Failure.invalid }
         guard let destination = CGImageDestinationCreateWithData(result, UTType.jpeg.identifier as CFString, 1, nil)
         else { throw Failure.invalid }
         CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.72] as CFDictionary)
-        guard CGImageDestinationFinalize(destination), result.length <= 1_500_000 else { throw Failure.invalid }
+        guard CGImageDestinationFinalize(destination), CFDataGetLength(result) <= 1_500_000 else { throw Failure.invalid }
         let request = VNClassifyImageRequest()
         let handler = VNImageRequestHandler(cgImage: image, options: [:])
         var suggestion: String?

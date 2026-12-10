@@ -37,8 +37,24 @@ raise SystemExit(0 if any(d["udid"] == sys.argv[1] and d["state"] == "Booted" fo
 fi
 xcrun simctl bootstatus "$udid" -b
 xcodegen generate
-xcodebuild -project Clearout.xcodeproj -scheme Clearout -configuration Debug \
-  -destination "id=$udid" -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+# Surface compiler diagnostics in the Checks API as well as retaining full logs.
+run_xcode() {
+  local result=0
+  xcodebuild -project Clearout.xcodeproj -scheme Clearout -configuration Debug \
+    -destination "id=$udid" -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO "$@" \
+    2>&1 | tee "$out/xcodebuild-$1.log" || result=$?
+  if [[ "$result" != 0 ]]; then
+    python3 - "$out/xcodebuild-$1.log" <<'PYDIAG'
+import re,sys
+for line in open(sys.argv[1], errors="replace"):
+    if ": error:" in line or "error:" in line or "failed" in line.lower():
+        message = line.strip().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print("::error::" + message)
+PYDIAG
+  fi
+  return "$result"
+}
+run_xcode build
 app="$PWD/DerivedData/Build/Products/Debug-iphonesimulator/Clearout.app"
 test -d "$app"
 /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist" > "$out/bundle-id.txt"
@@ -51,3 +67,9 @@ xcrun simctl io "$udid" screenshot "$out/clearout-iphone.png"
 test -s "$out/clearout-iphone.png"
 xcrun simctl list devices booted > "$out/simulator.txt"
 echo "Screenshot saved: $out/clearout-iphone.png"
+
+if [[ "${RUN_UI_TESTS:-1}" == 1 ]]; then
+  # XCTest drives real native controls; screenshots are retained as test attachments.
+  run_xcode test -parallel-testing-enabled NO -resultBundlePath "$out/NativeUITests.xcresult"
+  xcrun xcresulttool export attachments --path "$out/NativeUITests.xcresult" --output-path "$out/UITestAttachments"
+fi

@@ -3,6 +3,9 @@ options:
   deploymentTarget:
     iOS: "17.0"
 packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 11.15.0
   ClearoutCore:
     path: .
 targets:
@@ -13,8 +16,17 @@ targets:
       - App
       - Features
       - Services
+      - path: Configuration/GoogleService-Info.plist
+        optional: true
+        buildPhase: resources
     dependencies:
       - package: ClearoutCore
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseStorage
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.clearout.marketplace
@@ -27,6 +39,29 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         MARKETING_VERSION: 0.1.0
         CURRENT_PROJECT_VERSION: 1
+  ClearoutTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [NativeTests]
+    dependencies:
+      - target: Clearout
+      - package: ClearoutCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clearout.marketplace.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: 5.0
+  ClearoutUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Clearout
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clearout.marketplace.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: 5.0
 schemes:
   Clearout:
     build:
@@ -34,3 +69,8 @@ schemes:
         Clearout: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - ClearoutTests
+        - ClearoutUITests

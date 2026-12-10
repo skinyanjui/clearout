@@ -16,8 +16,11 @@ struct SellView: View {
                     NavigationLink { DraftEditor(draft: ListingDraft()) } label: {
                         Label("Create a listing draft", systemImage: "plus.circle")
                     }
+                    NavigationLink { BrowseView() } label: {
+                        Label("Preview private drafts", systemImage: "lock")
+                    }
                 } footer: {
-                    Text("Drafts stay on this device. Nothing is published.")
+                    Text("Drafts stay on this device until you choose Publish.")
                 }
                 Section("Drafts") {
                     if store.drafts.isEmpty {
@@ -36,6 +39,9 @@ struct SellView: View {
                                 do { try store.delete(draft.id); error = nil }
                                 catch { self.error = "Could not delete the draft. Try again." }
                             }
+                        }
+                        NavigationLink { PublishDraftView(draft: draft) } label: {
+                            Label("Publish " + draft.name, systemImage: "arrow.up.circle")
                         }
                     }
                 }
