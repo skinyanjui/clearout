@@ -1,0 +1,126 @@
+rules_version = '2';
+// Prototype document API schema (no private profile/address data is stored here).
+// listings/{UUID}: immutable title/category/condition strings, integer USD priceCents,
+// sellerID, scoped photoPath, createdAt; pickupStart/pickupEnd timestamps; status.
+// pickups/{listingID}: listingID/listingTitle/sellerID/buyerID strings, startsAt/endsAt
+// timestamps, status confirmed|cancelled. A listing has one active pickup.
+// threads/{listingID}_{buyerID}: immutable listingID/listingTitle/sellerID/buyerID,
+// participants exactly [sellerID,buyerID], createdAt timestamp.
+// threads/{threadID}/messages/{id}: immutable body/senderID/createdAt.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function uid(value) { return value is string && value.size() > 0 && value.size() <= 128; }
+    function text(value, maximum) {
+      return value is string && value.size() > 0 && value.size() <= maximum && value.matches('(?s).*[^\\s].*');
+    }
+    function listingPath(id) { return /databases/$(database)/documents/listings/$(id); }
+    function pickupPath(id) { return /databases/$(database)/documents/pickups/$(id); }
+    function validListing(d, id) {
+      return d.keys().hasAll(['title','category','condition','priceCents','sellerID','photoPath','createdAt','status','pickupStart','pickupEnd'])
+        && d.keys().hasOnly(['title','category','condition','priceCents','sellerID','photoPath','createdAt','status','pickupStart','pickupEnd'])
+        && text(d.title,80) && uid(d.sellerID)
+        && d.category in ['Furniture','Appliances','Electronics','Tools','Power equipment','Yard & garden','Sports','Exercise equipment','Bikes','Outdoor & camping','Automotive','Cars, boats & trailers','Building materials','Storage & shelving','Kitchen','Home & decor','Lighting','Holiday decor','Kids & baby','Musical instruments','Books & media','Office','Crafts & hobbies','Pet supplies','Collectibles','Clothing','Other']
+        && d.condition in ['New','Like new','Good','Fair','Poor']
+        && d.priceCents is int && d.priceCents > 0 && d.priceCents <= 100000000
+        && d.photoPath is string && (d.photoPath == '' || d.photoPath == 'listingPhotos/' + d.sellerID + '/' + id + '.jpg')
+        && d.createdAt is timestamp && d.createdAt <= request.time
+        && d.status in ['available','reserved']
+        && d.pickupStart is timestamp && d.pickupEnd is timestamp
+        && d.pickupEnd >= d.pickupStart + duration.value(30,'m')
+        && d.pickupEnd <= d.pickupStart + duration.value(24,'h');
+    }
+    function validPickup(d,id) {
+      return d.keys().hasAll(['listingID','listingTitle','sellerID','buyerID','startsAt','endsAt','status'])
+        && d.keys().hasOnly(['listingID','listingTitle','sellerID','buyerID','startsAt','endsAt','status'])
+        && d.listingID == id && text(d.listingID,128) && text(d.listingTitle,80)
+        && uid(d.sellerID) && uid(d.buyerID) && d.sellerID != d.buyerID
+        && d.startsAt is timestamp && d.endsAt is timestamp
+        && d.endsAt == d.startsAt + duration.value(30,'m')
+        && d.status in ['confirmed','cancelled'];
+    }
+    function canReserve(d,id) {
+      let listing = get(listingPath(id)).data;
+      return verified() && validPickup(d,id) && d.buyerID == request.auth.uid
+        && d.status == 'confirmed' && listing.status == 'available'
+        && d.sellerID == listing.sellerID && d.listingTitle == listing.title
+        && d.startsAt > request.time && d.startsAt >= listing.pickupStart && d.endsAt <= listing.pickupEnd
+        && getAfter(listingPath(id)).data.status == 'reserved';
+    }
+    function reserveStatus(id) {
+      let after = getAfter(pickupPath(id)).data;
+      return resource.data.status == 'available' && request.resource.data.status == 'reserved'
+        && (!exists(pickupPath(id)) || get(pickupPath(id)).data.status == 'cancelled')
+        && after.status == 'confirmed' && after.buyerID == request.auth.uid
+        && after.sellerID == resource.data.sellerID;
+    }
+    function cancelStatus(id) {
+      let before = get(pickupPath(id)).data;
+      return resource.data.status == 'reserved' && request.resource.data.status == 'available'
+        && before.status == 'confirmed' && request.auth.uid in [before.sellerID,before.buyerID]
+        && getAfter(pickupPath(id)).data.status == 'cancelled';
+    }
+    match /listings/{id} {
+      // A create transaction reads the not-yet-existing ID before publishing.
+      allow get: if verified() && !exists(listingPath(id));
+      allow read: if signedIn() && (resource.data.status == 'available'
+        || resource.data.sellerID == request.auth.uid
+        || get(pickupPath(id)).data.buyerID == request.auth.uid);
+      allow create: if verified() && validListing(request.resource.data,id)
+        && request.resource.data.sellerID == request.auth.uid
+        && request.resource.data.createdAt == request.time && request.resource.data.status == 'available'
+        && request.resource.data.pickupStart > request.time
+        && request.resource.data.pickupStart <= request.time + duration.value(90,'d');
+      allow update: if verified() && validListing(request.resource.data,id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && (reserveStatus(id) || cancelStatus(id));
+      allow delete: if false;
+    }
+    match /pickups/{id} {
+      allow get: if verified() && !exists(pickupPath(id));
+      allow read: if signedIn() && (resource.data.buyerID == request.auth.uid || resource.data.sellerID == request.auth.uid);
+      allow create: if canReserve(request.resource.data,id);
+      allow update: if validPickup(request.resource.data,id) && (
+        (resource.data.status == 'cancelled' && canReserve(request.resource.data,id))
+        || (verified() && resource.data.status == 'confirmed' && request.resource.data.status == 'cancelled'
+          && request.auth.uid in [resource.data.buyerID,resource.data.sellerID]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && get(listingPath(id)).data.status == 'reserved'
+          && getAfter(listingPath(id)).data.status == 'available'));
+      allow delete: if false;
+    }
+    function validThread(d,id) {
+      return d.keys().hasAll(['listingID','listingTitle','sellerID','buyerID','participants','createdAt'])
+        && d.keys().hasOnly(['listingID','listingTitle','sellerID','buyerID','participants','createdAt'])
+        && text(d.listingID,128) && text(d.listingTitle,80) && uid(d.sellerID) && uid(d.buyerID)
+        && d.sellerID != d.buyerID && id == d.listingID + '_' + d.buyerID
+        && d.participants is list && d.participants == [d.sellerID,d.buyerID]
+        && d.createdAt is timestamp && d.createdAt == request.time;
+    }
+    function validMessage(d) {
+      return d.keys().hasAll(['body','senderID','createdAt'])
+        && d.keys().hasOnly(['body','senderID','createdAt'])
+        && text(d.body,2000) && uid(d.senderID) && d.senderID == request.auth.uid
+        && d.createdAt is timestamp && d.createdAt == request.time;
+    }
+    match /threads/{id} {
+      allow get: if verified() && !exists(/databases/$(database)/documents/threads/$(id));
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow create: if verified() && validThread(request.resource.data,id)
+        && request.resource.data.buyerID == request.auth.uid
+        && request.resource.data.sellerID == get(listingPath(request.resource.data.listingID)).data.sellerID
+        && request.resource.data.listingTitle == get(listingPath(request.resource.data.listingID)).data.title
+        && (get(listingPath(request.resource.data.listingID)).data.status == 'available'
+          || get(pickupPath(request.resource.data.listingID)).data.buyerID == request.auth.uid);
+      allow update, delete: if false;
+      match /messages/{messageID} {
+        allow read: if signedIn() && request.auth.uid in get(/databases/$(database)/documents/threads/$(id)).data.participants;
+        allow create: if verified() && validMessage(request.resource.data)
+          && request.auth.uid in get(/databases/$(database)/documents/threads/$(id)).data.participants;
+        allow update, delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

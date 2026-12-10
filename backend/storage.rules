@@ -1,0 +1,28 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function listingID(filename) { return filename.replace('[.]jpg$', ''); }
+    function listingPath(filename) {
+      return /databases/(default)/documents/listings/$(listingID(filename));
+    }
+    function validPhoto(filename) {
+      return filename.matches('[A-Fa-f0-9-]{36}[.]jpg')
+        && request.resource.size > 0 && request.resource.size <= 1500000
+        && request.resource.contentType == 'image/jpeg';
+    }
+    match /listingPhotos/{ownerID}/{filename} {
+      // Upload before publishing. An already published image is immutable.
+      allow create, update: if verified() && request.auth.uid == ownerID && validPhoto(filename)
+        && !firestore.exists(listingPath(filename));
+      allow delete: if verified() && request.auth.uid == ownerID && !firestore.exists(listingPath(filename));
+      allow read: if signedIn() && (request.auth.uid == ownerID
+        || (firestore.exists(listingPath(filename))
+          && firestore.get(listingPath(filename)).data.sellerID == ownerID
+          && (firestore.get(listingPath(filename)).data.status == 'available'
+            || firestore.get(/databases/(default)/documents/pickups/$(listingID(filename))).data.buyerID == request.auth.uid)));
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

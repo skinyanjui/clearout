@@ -1,0 +1,8 @@
+Clearout.xcodeproj/
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+Screenshots/
+Configuration/GoogleService-Info.plist

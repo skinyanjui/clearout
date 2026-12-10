@@ -1,0 +1,55 @@
+name: iOS verification
+on:
+  push:
+    branches: [main, 'ios/**']
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: spm-cache
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/SourcePackages
+            ios/DerivedData/SourcePackages
+          key: ios-spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ios/project.yml') }}
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Domain tests
+        run: swift test
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Build, boot and capture iPhone simulator
+        run: bash scripts/simulator-screenshot.sh
+      - name: Upload simulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clearout-iphone-screenshot
+          path: ios/Screenshots/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Retain resolved SDK packages after failures
+        if: always() && steps.spm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/SourcePackages
+            ios/DerivedData/SourcePackages
+          key: ${{ steps.spm-cache.outputs.cache-primary-key }}
