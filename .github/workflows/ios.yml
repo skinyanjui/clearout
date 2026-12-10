@@ -28,7 +28,13 @@ jobs:
         run: swift test
       - name: Install project generator
         run: brew install xcodegen
-      - name: Generate Xcode project
-        run: xcodegen generate
-      - name: Compile iOS simulator app
-        run: xcodebuild -project Clearout.xcodeproj -scheme Clearout -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Build, boot and capture iPhone simulator
+        run: bash scripts/simulator-screenshot.sh
+      - name: Upload simulator screenshot
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clearout-iphone-screenshot
+          path: ios/Screenshots/
+          if-no-files-found: error
+          retention-days: 14

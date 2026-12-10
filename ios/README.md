@@ -13,13 +13,21 @@ The Xcode project is generated from project.yml; do not commit generated user st
 
 ## Tests
 
-The iOS verification GitHub Actions workflow runs domain tests and an unsigned simulator build on macOS on pushes to the iOS branch and relevant pull requests. Physical device and visual validation remain manual.
+The iOS verification GitHub Actions workflow runs domain tests and an unsigned simulator build on macOS on pushes to the iOS branch and relevant pull requests. It also boots an available iPhone simulator, installs and launches Clearout, and uploads a genuine PNG screenshot as the clearout-iphone-screenshot artifact. Physical device and interactive visual validation remain manual.
 
 Run swift test from ios/ to check the platform-independent domain package. For an iOS simulator build run:
 ```sh
 xcodegen generate
 xcodebuild -project Clearout.xcodeproj -scheme Clearout -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
+
+To capture a screenshot locally on a Mac with Xcode and XcodeGen installed:
+
+```sh
+bash scripts/simulator-screenshot.sh
+```
+
+Set SIMULATOR_UDID to choose an existing iPhone simulator, or leave it unset to select one automatically. Output defaults to Screenshots/ (override SCREENSHOT_DIR). The script installs and launches the development app without deleting device data. Use a clean simulator if you want an empty initial state. CI screenshots reflect actual app state; no demo listings are injected.
 
 ## Scope
 

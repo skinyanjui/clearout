@@ -67,8 +67,8 @@ struct BrowseView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("Category", selection: $query.category) {
-                        Text("All categories").tag(Optional<Category>.none)
-                        ForEach(Category.catalog) { Text($0.name).tag(Optional($0)) }
+                        Text("All categories").tag(Optional<ClearoutCore.Category>.none)
+                        ForEach(ClearoutCore.Category.catalog) { Text($0.name).tag(Optional($0)) }
                     }
                     Picker("Sort", selection: $query.sort) {
                         ForEach(BrowseSort.allCases) { Text($0.rawValue).tag($0) }
