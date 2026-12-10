@@ -68,7 +68,7 @@ struct DraftEditor: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Picker("Category", selection: $draft.category) {
-                    ForEach(Category.catalog) { Text($0.name).tag($0) }
+                    ForEach(ClearoutCore.Category.catalog) { Text($0.name).tag($0) }
                 }
                 Picker("Condition", selection: $draft.condition) {
                     ForEach(ItemCondition.allCases) { Text($0.rawValue).tag($0) }
