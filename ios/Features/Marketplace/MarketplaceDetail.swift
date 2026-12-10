@@ -35,7 +35,7 @@ struct MarketplaceDetail: View {
                 LabeledContent("Category", value: listing.category)
                 LabeledContent("Condition", value: listing.condition)
             }
-            Section("Pickup window") {
+            Section {
                 LabeledContent("From", value: listing.pickupStart.formatted(date: .abbreviated, time: .shortened))
                 LabeledContent("Until", value: listing.pickupEnd.formatted(date: .abbreviated, time: .shortened))
                 if listing.sellerID == marketplace.userID {
@@ -57,6 +57,8 @@ struct MarketplaceDetail: View {
                 if busy { ProgressView("Working") }
                 if let notice { Text(notice).foregroundStyle(.secondary) }
                 if let error { Text(error).foregroundStyle(.red) }
+            } header: {
+                Text("Pickup window")
             } footer: {
                 Text("Reservation availability is checked when you confirm. Arrange the meeting location in a message with the seller.")
             }
