@@ -35,7 +35,6 @@ raise SystemExit(0 if any(d["udid"] == sys.argv[1] and d["state"] == "Booted" fo
 ' "$udid"; then
   xcrun simctl boot "$udid"
 fi
-xcrun simctl bootstatus "$udid" -b
 xcodegen generate
 # Surface compiler diagnostics in the Checks API as well as retaining full logs.
 run_xcode() {
@@ -55,6 +54,7 @@ PYDIAG
   return "$result"
 }
 run_xcode build
+xcrun simctl bootstatus "$udid" -b
 app="$PWD/DerivedData/Build/Products/Debug-iphonesimulator/Clearout.app"
 test -d "$app"
 /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist" > "$out/bundle-id.txt"

@@ -101,6 +101,8 @@ test('single-letter s is valid content and whitespace-only content is rejected',
     await assertFails(setDoc(message(), { body, senderID: 'buyer', createdAt: serverTimestamp() }));
   }
   await assertSucceeds(setDoc(message(), { body: 's', senderID: 'buyer', createdAt: serverTimestamp() }));
+  await assertFails(setDoc(message(), { body: '\n\t', senderID: 'buyer', createdAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(message(), { body: 'First line\nSecond line', senderID: 'buyer', createdAt: serverTimestamp() }));
 });
 
 test('strict create schema rejects missing fields, wrong types, overflow, paths and timestamps', async () => {
@@ -225,6 +227,32 @@ test('threads require exact participants and real listing ownership; immutable a
   await assertFails(getDoc(threadRef(db('attacker'))));
   await assertFails(updateDoc(threadRef(buyer), { participants: ['seller', 'buyer', 'attacker'] }));
   await assertFails(deleteDoc(threadRef(buyer)));
+});
+
+test('reserved buyer can open a new seller thread and message; outsiders cannot create a thread', async () => {
+  await makeListing();
+  await makePickup();
+  const buyer = db('buyer');
+  const attacker = db('attacker');
+  await assertFails(getDoc(listingRef(attacker)));
+  await assertFails(setDoc(threadRef(attacker, 'attacker'), thread('attacker')));
+  await assertSucceeds(runTransaction(buyer, async transaction => {
+    const existing = await transaction.get(threadRef(buyer));
+    assert.equal(existing.exists(), false);
+    const reserved = await transaction.get(listingRef(buyer));
+    assert.equal(reserved.data().status, 'reserved');
+    transaction.set(threadRef(buyer), thread());
+  }));
+  await assertSucceeds(setDoc(doc(collection(threadRef(buyer), 'messages')), {
+    body: 'I reserved the pickup. See you then!', senderID: 'buyer', createdAt: serverTimestamp(),
+  }));
+  const seller = db('seller');
+  const received = await assertSucceeds(getDocs(collection(threadRef(seller), 'messages')));
+  assert.equal(received.size, 1);
+  await assertSucceeds(setDoc(doc(collection(threadRef(seller), 'messages')), {
+    body: 'See you then.', senderID: 'seller', createdAt: serverTimestamp(),
+  }));
+  await assertFails(getDocs(collection(threadRef(attacker), 'messages')));
 });
 
 test('messages are participant-only, bounded, nonempty, timestamped and immutable', async () => {

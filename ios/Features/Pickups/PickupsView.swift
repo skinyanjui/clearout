@@ -7,6 +7,7 @@ struct PickupsView: View {
     @State private var confirmingCancel = false
     @State private var busy = false
     @State private var error: String?
+    @State private var thread: MarketThread?
 
     var body: some View {
         MarketplaceGate {
@@ -25,6 +26,19 @@ struct PickupsView: View {
                         Text(pickup.status == "confirmed" ? "Reserved" : "Cancelled")
                             .font(.subheadline).foregroundStyle(.secondary)
                         if pickup.status == "confirmed" {
+                            if pickup.buyerID == marketplace.userID {
+                                Button("Message seller") {
+                                    busy = true
+                                    error = nil
+                                    Task { @MainActor in
+                                        defer { busy = false }
+                                        do { thread = try await marketplace.openThread(pickup: pickup) }
+                                        catch { self.error = error.localizedDescription }
+                                    }
+                                }
+                                .disabled(busy || !marketplace.emailVerified)
+                                .accessibilityIdentifier("pickup.message." + pickup.id)
+                            }
                             Button("Cancel pickup", role: .destructive) {
                                 selected = pickup
                                 confirmingCancel = true
@@ -59,6 +73,16 @@ struct PickupsView: View {
             }
         } message: {
             Text("The listing will become available for another buyer to reserve.")
+        }
+        .sheet(item: $thread) { value in
+            NavigationStack {
+                ThreadView(thread: value)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { thread = nil }
+                        }
+                    }
+            }
         }
     }
 }

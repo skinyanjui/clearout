@@ -212,7 +212,14 @@ final class MarketplaceStore {
             let existing = try tx.getDocument(ref)
             if existing.exists { return }
             let fresh = try Self.listing(tx.getDocument(db.collection("listings").document(listing.id)))
-            guard fresh.status == "available" else { throw MarketplaceError.unavailable }
+            if fresh.status == "reserved" {
+                let reservation = try Self.pickup(tx.getDocument(db.collection("pickups").document(listing.id)))
+                guard reservation.status == "confirmed", reservation.buyerID == uid else {
+                    throw MarketplaceError.unavailable
+                }
+            } else if fresh.status != "available" {
+                throw MarketplaceError.unavailable
+            }
             tx.setData([
                 "listingID": fresh.id, "listingTitle": fresh.title,
                 "sellerID": fresh.sellerID, "buyerID": uid,
@@ -223,6 +230,16 @@ final class MarketplaceStore {
         try check(token)
         await refresh()
         return value
+    }
+
+    func openThread(pickup: MarketPickup) async throws -> MarketThread {
+        let (db, uid, token) = try session()
+        guard pickup.buyerID == uid, pickup.status == "confirmed" else {
+            throw MarketplaceError.unavailable
+        }
+        let snapshot = try await db.collection("listings").document(pickup.listingID).getDocument(source: .server)
+        try check(token)
+        return try await openThread(listing: Self.listing(snapshot))
     }
 
     func messages(thread: MarketThread) async throws -> [MarketMessage] {

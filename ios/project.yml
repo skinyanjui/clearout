@@ -16,8 +16,8 @@ targets:
       - App
       - Features
       - Services
-      - path: Configuration/GoogleService-Info.plist
-        optional: true
+      - path: Configuration
+        includes: [GoogleService-Info.plist]
         buildPhase: resources
     dependencies:
       - package: ClearoutCore

@@ -13,7 +13,7 @@ service cloud.firestore {
     function verified() { return signedIn() && request.auth.token.email_verified == true; }
     function uid(value) { return value is string && value.size() > 0 && value.size() <= 128; }
     function text(value, maximum) {
-      return value is string && value.size() > 0 && value.size() <= maximum && value.matches('.*[^\\s].*');
+      return value is string && value.size() > 0 && value.size() <= maximum && value.matches('(?s).*[^\\s].*');
     }
     function listingPath(id) { return /databases/$(database)/documents/listings/$(id); }
     function pickupPath(id) { return /databases/$(database)/documents/pickups/$(id); }
